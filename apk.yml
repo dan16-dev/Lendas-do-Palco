@@ -1,0 +1,72 @@
+name: 1 - Gerar APK (Android)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Organizar arquivos nas pastas
+        run: |
+          mkdir -p www/icons assets
+          mv index.html sw.js manifest.webmanifest www/
+          mv icon-64.png icon-180.png icon-192.png icon-512.png icon.ico www/icons/
+          mv icon-background.png icon-foreground.png icon-only.png assets/
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Embutir three.js (app funciona offline)
+        run: cp node_modules/three/build/three.min.js www/three.min.js
+
+      - name: Criar projeto Android
+        run: npx cap add android
+
+      - name: Icone do app (caveira com guitarras)
+        continue-on-error: true
+        run: npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#07050a' --iconBackgroundColorDark '#07050a'
+
+      - name: Tela cheia e tela sempre acesa
+        run: |
+          python3 - <<'PY'
+          import re
+          p="android/app/src/main/java/br/escola/lendasdopalco/MainActivity.java"
+          s=open(p).read()
+          if "FLAG_KEEP_SCREEN_ON" not in s:
+              s=s.replace("import com.getcapacitor.BridgeActivity;","import android.os.Bundle;\nimport android.view.WindowManager;\nimport androidx.core.view.WindowCompat;\nimport androidx.core.view.WindowInsetsControllerCompat;\nimport com.getcapacitor.BridgeActivity;")
+              s=re.sub(r"public class MainActivity extends BridgeActivity \{\s*\}", """public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+                  c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+              }
+          }""", s)
+              open(p,"w").write(s)
+          PY
+
+      - run: npx cap sync android
+
+      - name: Compilar APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LendasDoPalco-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk

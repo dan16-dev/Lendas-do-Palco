@@ -1,0 +1,13 @@
+{
+  "name": "lendas-do-palco",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lendas do Palco - jogo de ritmo heavy metal",
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "three": "0.128.0"
+  }
+}

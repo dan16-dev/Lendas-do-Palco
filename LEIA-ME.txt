@@ -1,0 +1,2 @@
+Envie todos estes arquivos para a raiz do repositorio.
+Depois renomeie apk.yml para .github/workflows/apk.yml
